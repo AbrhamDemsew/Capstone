@@ -1,0 +1,234 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* FaydaVote Design System - Secure, Trustworthy, Ethiopian-inspired */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
+
+@layer base {
+  :root {
+    /* Core Colors - Trust & Security */
+    --background: 210 25% 98%;
+    --foreground: 215 25% 15%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 215 25% 15%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 215 25% 15%;
+
+    /* Primary - Deep Trust Blue */
+    --primary: 215 70% 35%;
+    --primary-foreground: 0 0% 100%;
+
+    /* Secondary - Light Blue */
+    --secondary: 210 40% 94%;
+    --secondary-foreground: 215 70% 35%;
+
+    /* Ethiopian Green Accent */
+    --accent: 145 60% 35%;
+    --accent-foreground: 0 0% 100%;
+
+    /* Ethiopian Gold */
+    --gold: 45 90% 50%;
+    --gold-foreground: 215 25% 15%;
+
+    /* Ethiopian Red (subtle use) */
+    --ethiopia-red: 0 70% 50%;
+
+    /* Muted */
+    --muted: 210 20% 94%;
+    --muted-foreground: 215 15% 45%;
+
+    /* Destructive */
+    --destructive: 0 70% 50%;
+    --destructive-foreground: 0 0% 100%;
+
+    /* Success */
+    --success: 145 60% 40%;
+    --success-foreground: 0 0% 100%;
+
+    /* Borders & Inputs */
+    --border: 214 25% 88%;
+    --input: 214 25% 88%;
+    --ring: 215 70% 35%;
+
+    --radius: 0.625rem;
+
+    /* Sidebar */
+    --sidebar-background: 215 70% 30%;
+    --sidebar-foreground: 0 0% 100%;
+    --sidebar-primary: 45 90% 55%;
+    --sidebar-primary-foreground: 215 25% 15%;
+    --sidebar-accent: 215 60% 40%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-border: 215 50% 40%;
+    --sidebar-ring: 45 90% 55%;
+
+    /* Gradients */
+    --gradient-hero: linear-gradient(135deg, hsl(215 70% 35%) 0%, hsl(215 60% 25%) 100%);
+    --gradient-card: linear-gradient(180deg, hsl(0 0% 100%) 0%, hsl(210 25% 97%) 100%);
+    --gradient-accent: linear-gradient(135deg, hsl(145 60% 35%) 0%, hsl(145 50% 28%) 100%);
+    --gradient-gold: linear-gradient(135deg, hsl(45 90% 50%) 0%, hsl(40 85% 45%) 100%);
+
+    /* Shadows */
+    --shadow-sm: 0 1px 2px 0 hsl(215 25% 15% / 0.05);
+    --shadow-md: 0 4px 6px -1px hsl(215 25% 15% / 0.08), 0 2px 4px -2px hsl(215 25% 15% / 0.05);
+    --shadow-lg: 0 10px 15px -3px hsl(215 25% 15% / 0.08), 0 4px 6px -4px hsl(215 25% 15% / 0.05);
+    --shadow-xl: 0 20px 25px -5px hsl(215 25% 15% / 0.1), 0 8px 10px -6px hsl(215 25% 15% / 0.05);
+    --shadow-trust: 0 4px 20px -4px hsl(215 70% 35% / 0.25);
+  }
+
+  .dark {
+    --background: 215 30% 10%;
+    --foreground: 210 30% 95%;
+
+    --card: 215 25% 14%;
+    --card-foreground: 210 30% 95%;
+
+    --popover: 215 25% 14%;
+    --popover-foreground: 210 30% 95%;
+
+    --primary: 210 60% 55%;
+    --primary-foreground: 215 30% 10%;
+
+    --secondary: 215 20% 20%;
+    --secondary-foreground: 210 30% 95%;
+
+    --accent: 145 50% 45%;
+    --accent-foreground: 0 0% 100%;
+
+    --muted: 215 20% 18%;
+    --muted-foreground: 215 15% 60%;
+
+    --destructive: 0 60% 45%;
+    --destructive-foreground: 0 0% 100%;
+
+    --success: 145 50% 45%;
+    --success-foreground: 0 0% 100%;
+
+    --border: 215 20% 22%;
+    --input: 215 20% 22%;
+    --ring: 210 60% 55%;
+
+    --sidebar-background: 215 30% 8%;
+    --sidebar-foreground: 210 30% 95%;
+    --sidebar-primary: 45 80% 55%;
+    --sidebar-primary-foreground: 215 30% 10%;
+    --sidebar-accent: 215 40% 25%;
+    --sidebar-accent-foreground: 210 30% 95%;
+    --sidebar-border: 215 20% 20%;
+    --sidebar-ring: 45 80% 55%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: 'Inter', system-ui, sans-serif;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  }
+}
+
+@layer components {
+  .hero-gradient {
+    background: var(--gradient-hero);
+  }
+
+  .accent-gradient {
+    background: var(--gradient-accent);
+  }
+
+  .gold-gradient {
+    background: var(--gradient-gold);
+  }
+
+  .card-gradient {
+    background: var(--gradient-card);
+  }
+
+  .trust-shadow {
+    box-shadow: var(--shadow-trust);
+  }
+
+  .security-badge {
+    @apply inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium;
+    background: hsl(var(--accent) / 0.1);
+    color: hsl(var(--accent));
+  }
+
+  .ethiopia-stripe {
+    background: linear-gradient(
+      90deg,
+      hsl(145 60% 35%) 0%,
+      hsl(145 60% 35%) 33.33%,
+      hsl(45 90% 50%) 33.33%,
+      hsl(45 90% 50%) 66.66%,
+      hsl(0 70% 50%) 66.66%,
+      hsl(0 70% 50%) 100%
+    );
+    height: 4px;
+  }
+
+  .glass-card {
+    @apply backdrop-blur-md border;
+    background: hsl(0 0% 100% / 0.9);
+  }
+}
+
+@layer utilities {
+  .animate-fade-in {
+    animation: fadeIn 0.5s ease-out forwards;
+  }
+
+  .animate-slide-up {
+    animation: slideUp 0.5s ease-out forwards;
+  }
+
+  .animate-scale-in {
+    animation: scaleIn 0.3s ease-out forwards;
+  }
+
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes slideUp {
+    from {
+      opacity: 0;
+      transform: translateY(20px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes scaleIn {
+    from {
+      opacity: 0;
+      transform: scale(0.95);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  .animate-pulse-slow {
+    animation: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+}
