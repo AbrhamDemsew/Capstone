@@ -14,7 +14,7 @@ export default function Login() {
   const [step, setStep] = useState<'credentials' | 'otp'>('credentials');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
-  
+
   const { login } = useAuth();
   const navigate = useNavigate();
 
@@ -32,12 +32,12 @@ export default function Login() {
       setError('Please enter a valid 6-digit OTP');
       return;
     }
-    
+
     setIsLoading(true);
     setError('');
-    
+
     const success = await login(faydaId, phone);
-    
+
     if (success) {
       // Check if admin
       if (faydaId === 'ADMIN-001') {
@@ -54,7 +54,7 @@ export default function Login() {
   return (
     <div className="min-h-screen flex flex-col bg-background">
       <div className="ethiopia-stripe" />
-      
+
       <div className="flex-1 flex items-center justify-center p-4">
         <div className="w-full max-w-md animate-scale-in">
           {/* Header */}
@@ -83,10 +83,10 @@ export default function Login() {
             {step === 'credentials' ? (
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="fayda-id">Fayda ID Number</Label>
+                  <Label htmlFor="fayda-id">Fayda FIN Number</Label>
                   <Input
                     id="fayda-id"
-                    placeholder="e.g., FYD-1234-5678"
+                    placeholder="e.g., 0012-1234-5678"
                     value={faydaId}
                     onChange={(e) => setFaydaId(e.target.value.toUpperCase())}
                     className="h-12"
@@ -114,9 +114,9 @@ export default function Login() {
                   </div>
                 )}
 
-                <Button 
-                  variant="hero" 
-                  className="w-full h-12" 
+                <Button
+                  variant="hero"
+                  className="w-full h-12"
                   onClick={handleSendOtp}
                 >
                   Send OTP
@@ -151,9 +151,9 @@ export default function Login() {
                   </div>
                 )}
 
-                <Button 
-                  variant="accent" 
-                  className="w-full h-12" 
+                <Button
+                  variant="accent"
+                  className="w-full h-12"
                   onClick={handleLogin}
                   disabled={isLoading}
                 >
@@ -170,9 +170,9 @@ export default function Login() {
                   )}
                 </Button>
 
-                <Button 
-                  variant="ghost" 
-                  className="w-full" 
+                <Button
+                  variant="ghost"
+                  className="w-full"
                   onClick={() => {
                     setStep('credentials');
                     setOtp('');
