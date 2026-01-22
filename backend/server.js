@@ -6,16 +6,27 @@ const cors = require('cors');
 const corsOptions = require('./config/corsOptions');
 const { logger } = require('./middleware/logEvents');
 const errorHandler = require('./middleware/errorHandler');
-const PORT = process.env.PORT || 3500;
-const connectDB = require('./config/dbConn');
+const PORT = process.env.PORT || 5000;
+const { connectDB } = require('./config/dbConn');
+const credentials = require('./middleware/credentials');
 
 const cookieParser = require('cookie-parser');
 
 //connect to PostgreSQL
-connectDB();
+const startServer = async () => {
+    try {
+        await connectDB();
+        app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+    } catch (error) {
+        console.error('Failed to start server:', error.message);
+        process.exit(1);
+    }
+};
 // custom middleware logger
 app.use(logger);
 
+// handle credentials before CORS
+app.use(credentials);
 app.use(cors(corsOptions));
 
 // ‘content-type: application/x-www-form-urlencoded’
@@ -51,4 +62,4 @@ app.use((req, res) => {
 });
 
 app.use(errorHandler);
-app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+startServer();

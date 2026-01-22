@@ -1,16 +1,35 @@
+import { useMemo } from 'react';
 import { CheckCircle2, Shield, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Header } from '@/components/Header';
 import { Footer } from '@/components/Footer';
-import { useAuth } from '@/contexts/AuthContext';
-import { useNavigate, Navigate } from 'react-router-dom';
+import { useAppSelector } from '@/hooks/redux';
+import { useGetElectionsQuery, useGetVoterStatusQuery, type Candidate, type Election } from '@/services/api';
+import { useLocation, useNavigate, Navigate } from 'react-router-dom';
 
 export default function Confirmation() {
-  const { user, isAuthenticated } = useAuth();
+  const user = useAppSelector((state) => state.auth.user);
   const navigate = useNavigate();
+  const location = useLocation<{ candidate?: Candidate; election?: Election }>();
+  const { data: elections } = useGetElectionsQuery(undefined, {
+    skip: !user,
+  });
+  const activeElectionId = useMemo(() => user?.activeElectionId ?? elections?.[0]?.id, [user?.activeElectionId, elections]);
+  const { data: statusData } = useGetVoterStatusQuery(activeElectionId ?? 0, {
+    skip: !user || user.role !== 'voter' || !activeElectionId,
+  });
+  const candidate = location.state?.candidate || statusData?.candidate;
 
-  if (!isAuthenticated || !user) {
+  if (!user) {
     return <Navigate to="/login" replace />;
+  }
+
+  if (user.role === 'admin') {
+    return <Navigate to="/admin" replace />;
+  }
+
+  if (!user.hasVoted) {
+    return <Navigate to="/vote" replace />;
   }
 
   return (
@@ -51,9 +70,16 @@ export default function Confirmation() {
             <div className="flex items-center gap-2 text-sm">
               <span className="text-muted-foreground">Voter ID:</span>
               <code className="px-2 py-1 rounded bg-muted text-foreground font-mono text-xs">
-                {user.faydaId}
+                {user.FIN_number || 'Hidden'}
               </code>
             </div>
+            {candidate && (
+              <div className="rounded-lg border border-border p-4">
+                <p className="text-xs text-muted-foreground mb-1">You voted for</p>
+                <p className="font-display font-semibold text-foreground">{candidate.name}</p>
+                <p className="text-sm text-primary">{candidate.party || 'Independent'}</p>
+              </div>
+            )}
             
             <div className="p-3 rounded-lg bg-accent/10 border border-accent/20">
               <p className="text-sm text-accent font-medium">

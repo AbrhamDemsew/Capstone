@@ -1,28 +1,54 @@
+import { useEffect, useMemo } from 'react';
 import { Calendar, Clock, Vote, CheckCircle2, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Header } from '@/components/Header';
 import { Footer } from '@/components/Footer';
-import { useAuth } from '@/contexts/AuthContext';
 import { useNavigate, Navigate } from 'react-router-dom';
-
-const electionInfo = {
-  name: '2024 Ethiopian General Election',
-  date: 'December 15, 2024',
-  time: '6:00 AM - 6:00 PM EAT',
-  status: 'Active',
-};
+import { useAppDispatch, useAppSelector } from '@/hooks/redux';
+import { useGetElectionsQuery, useGetVoterStatusQuery } from '@/services/api';
+import { updateActiveElection, updateHasVoted } from '@/store/slices/authSlice';
 
 export default function Dashboard() {
-  const { user, isAuthenticated } = useAuth();
+  const user = useAppSelector((state) => state.auth.user);
+  const dispatch = useAppDispatch();
   const navigate = useNavigate();
 
-  if (!isAuthenticated || !user) {
+  const { data: elections, isLoading } = useGetElectionsQuery(undefined, {
+    skip: !user,
+  });
+  const activeElection = useMemo(() => (
+    elections?.find((election) => election.is_active) || elections?.[0]
+  ), [elections]);
+
+  const electionId = activeElection?.id;
+  const { data: statusData } = useGetVoterStatusQuery(electionId ?? 0, {
+    skip: !electionId || !user || user.role !== 'voter',
+  });
+
+  if (!user) {
     return <Navigate to="/login" replace />;
   }
 
-  if (user.isAdmin) {
+  if (user.role === 'admin') {
     return <Navigate to="/admin" replace />;
   }
+
+  useEffect(() => {
+    if (statusData) {
+      dispatch(updateHasVoted(statusData.hasVoted));
+    }
+  }, [statusData, dispatch]);
+
+  useEffect(() => {
+    if (electionId !== undefined) {
+      dispatch(updateActiveElection(electionId));
+    }
+  }, [dispatch, electionId]);
+
+  const electionName = activeElection?.name || activeElection?.title || 'Active Election';
+  const electionDate = activeElection?.date || activeElection?.start_date;
+  const electionTime = activeElection?.time || activeElection?.end_date;
+  const statusLabel = activeElection?.is_active ? 'Active' : 'Upcoming';
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
@@ -33,7 +59,7 @@ export default function Dashboard() {
           {/* Welcome Section */}
           <div className="mb-8 animate-fade-in">
             <h1 className="font-display text-3xl font-bold text-foreground mb-2">
-              Welcome, {user.name.split(' ')[0]}!
+              Welcome, {user.name?.split(' ')[0] || 'Citizen'}!
             </h1>
             <p className="text-muted-foreground">
               Your secure voting dashboard
@@ -53,23 +79,23 @@ export default function Dashboard() {
 
             <div className="space-y-3">
               <h3 className="font-display font-bold text-xl text-foreground">
-                {electionInfo.name}
+                {electionName}
               </h3>
               
               <div className="flex flex-wrap gap-4 text-sm">
                 <div className="flex items-center gap-2 text-muted-foreground">
                   <Calendar className="h-4 w-4" />
-                  {electionInfo.date}
+                  {electionDate ? new Date(electionDate).toLocaleDateString() : 'Date TBD'}
                 </div>
                 <div className="flex items-center gap-2 text-muted-foreground">
                   <Clock className="h-4 w-4" />
-                  {electionInfo.time}
+                  {electionTime ? new Date(electionTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Time TBD'}
                 </div>
               </div>
 
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent/10 text-accent text-sm font-medium">
                 <span className="w-2 h-2 rounded-full bg-accent animate-pulse" />
-                {electionInfo.status}
+                {statusLabel}
               </div>
             </div>
           </div>
@@ -112,7 +138,7 @@ export default function Dashboard() {
               size="xl"
               className="w-full"
               onClick={() => navigate('/vote')}
-              disabled={user.hasVoted}
+              disabled={user.hasVoted || !activeElection || isLoading}
             >
               {user.hasVoted ? (
                 <>

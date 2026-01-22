@@ -1,15 +1,25 @@
 import { Shield, LogOut, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useAuth } from '@/contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
+import { useAppDispatch, useAppSelector } from '@/hooks/redux';
+import { clearAuth } from '@/store/slices/authSlice';
+import { useLogoutMutation } from '@/services/api';
 
 export function Header() {
-  const { user, isAuthenticated, logout } = useAuth();
+  const user = useAppSelector((state) => state.auth.user);
+  const dispatch = useAppDispatch();
+  const [logoutApi, { isLoading }] = useLogoutMutation();
   const navigate = useNavigate();
 
-  const handleLogout = () => {
-    logout();
-    navigate('/');
+  const handleLogout = async () => {
+    try {
+      await logoutApi().unwrap();
+    } catch (error) {
+      console.error('Logout failed', error);
+    } finally {
+      dispatch(clearAuth());
+      navigate('/');
+    }
   };
 
   return (
@@ -30,16 +40,16 @@ export function Header() {
             </div>
           </div>
 
-          {isAuthenticated && user && (
+          {user && (
             <div className="flex items-center gap-4">
               <div className="hidden sm:flex items-center gap-2 text-sm">
                 <User className="h-4 w-4 text-muted-foreground" />
                 <span className="text-foreground font-medium">{user.name}</span>
-                {user.isAdmin && (
+                {user.role === 'admin' && (
                   <span className="security-badge">Admin</span>
                 )}
               </div>
-              <Button variant="ghost" size="sm" onClick={handleLogout}>
+              <Button variant="ghost" size="sm" onClick={handleLogout} disabled={isLoading}>
                 <LogOut className="h-4 w-4" />
                 <span className="hidden sm:inline">Logout</span>
               </Button>

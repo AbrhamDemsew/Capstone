@@ -1,7 +1,7 @@
 const axios = require('axios');
 const jwt = require('jsonwebtoken');
-const connectDB = require('../config/dbConn');
-const pool = connectDB();
+const { pool } = require('../config/dbConn');
+const { getRefreshCookieOptions } = require('../utils/cookieOptions');
 
 exports.verifyFaydaCredentials = async (req, res) => {
     const { FIN_number, phone_number } = req.body;
@@ -62,30 +62,47 @@ exports.verifyOtpAndLogin = async (req, res) => {
             userId = userResult.rows[0].id;
         }
 
-        // Step 3: Generate tokens
-        const accessToken = jwt.sign(
-            { id: userId, role: 'voter' },
-            process.env.JWT_SECRET,
-            { expiresIn: '15m' }
+        // Step 3: Determine current election status for the voter
+        const activeElectionResult = await pool.query(
+            'SELECT id FROM elections WHERE is_active = TRUE ORDER BY id ASC LIMIT 1'
         );
 
-        const refreshToken = jwt.sign(
-            { id: userId, role: 'voter' },
-            process.env.JWT_REFRESH_SECRET,
-            { expiresIn: '7d' }
-        );
+        let hasVoted = false;
+        let activeElectionId = null;
 
-        // Step 4: Save refresh token
+        if (activeElectionResult.rows.length) {
+            activeElectionId = activeElectionResult.rows[0].id;
+            const voteCheck = await pool.query(
+                'SELECT 1 FROM votes WHERE voter_id = $1 AND election_id = $2 LIMIT 1',
+                [userId, activeElectionId]
+            );
+            hasVoted = voteCheck.rows.length > 0;
+        }
+
+        // Step 4: Generate tokens
+        const payload = { id: userId, role: 'voter' };
+        const accessToken = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: '15m' });
+        const refreshToken = jwt.sign(payload, process.env.JWT_REFRESH_SECRET, { expiresIn: '7d' });
+
+        // Step 5: Persist refresh token (one active token per voter)
+        await pool.query('DELETE FROM refresh_tokens WHERE user_id = $1', [userId]);
         await pool.query(
             'INSERT INTO refresh_tokens (user_id, token, expires_at) VALUES ($1, $2, NOW() + interval \'7 days\')',
             [userId, refreshToken]
         );
 
+        res.cookie('jwt', refreshToken, getRefreshCookieOptions());
+
         res.json({
             success: true,
             accessToken,
-            refreshToken,
-            voter: { id: userId, FIN_number: citizen.FIN_number, name: citizen.name }
+            voter: {
+                id: userId,
+                FIN_number: citizen.FIN_number,
+                name: citizen.name,
+                hasVoted,
+                activeElectionId
+            }
         });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });

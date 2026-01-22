@@ -1,5 +1,4 @@
-const connectDB = require('../config/dbConn');
-const pool = connectDB();
+const { pool } = require('../config/dbConn');
 
 exports.getElections = async (req, res) => {
     const result = await pool.query('SELECT * FROM elections WHERE is_active = TRUE');

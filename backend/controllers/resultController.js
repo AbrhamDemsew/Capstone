@@ -1,5 +1,4 @@
-const connectDB = require('../config/dbConn');
-const pool = connectDB();
+const { pool } = require('../config/dbConn');
 
 exports.getResults = async (req, res) => {
     const { election_id } = req.params;

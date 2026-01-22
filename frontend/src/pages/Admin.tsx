@@ -1,7 +1,7 @@
+import { useMemo } from 'react';
 import { Users, Vote, TrendingUp, BarChart3 } from 'lucide-react';
 import { Header } from '@/components/Header';
 import { Footer } from '@/components/Footer';
-import { useAuth } from '@/contexts/AuthContext';
 import { Navigate } from 'react-router-dom';
 import {
   Card,
@@ -23,71 +23,85 @@ import {
   Cell,
   Legend,
 } from 'recharts';
-
-const stats = [
-  {
-    title: 'Total Registered Voters',
-    value: '45,230',
-    icon: Users,
-    change: '+2.5%',
-    color: 'text-primary',
-    bgColor: 'bg-primary/10',
-  },
-  {
-    title: 'Total Votes Cast',
-    value: '32,847',
-    icon: Vote,
-    change: '+12.3%',
-    color: 'text-accent',
-    bgColor: 'bg-accent/10',
-  },
-  {
-    title: 'Voting Progress',
-    value: '72.6%',
-    icon: TrendingUp,
-    change: '+5.1%',
-    color: 'text-gold',
-    bgColor: 'bg-gold/10',
-  },
-  {
-    title: 'Polling Stations Active',
-    value: '847',
-    icon: BarChart3,
-    change: '100%',
-    color: 'text-primary',
-    bgColor: 'bg-primary/10',
-  },
-];
-
-const voteResults = [
-  { name: 'Dr. Almaz Tesfaye', votes: 12450, party: 'Unity Progress Party', color: 'hsl(215, 70%, 35%)' },
-  { name: 'Ato Bekele Girma', votes: 9230, party: 'Ethiopian Democratic Alliance', color: 'hsl(145, 60%, 35%)' },
-  { name: 'W/ro Hiwot Mengistu', votes: 7120, party: "People's Reform Coalition", color: 'hsl(45, 90%, 50%)' },
-  { name: 'Ato Dawit Hailu', votes: 4047, party: 'National Development Front', color: 'hsl(0, 70%, 50%)' },
-];
-
-const hourlyVotes = [
-  { hour: '6AM', votes: 1200 },
-  { hour: '8AM', votes: 4500 },
-  { hour: '10AM', votes: 6800 },
-  { hour: '12PM', votes: 5200 },
-  { hour: '2PM', votes: 7100 },
-  { hour: '4PM', votes: 5800 },
-  { hour: '6PM', votes: 2247 },
-];
+import { useAppSelector } from '@/hooks/redux';
+import { useGetElectionsQuery, useGetResultsQuery } from '@/services/api';
 
 export default function Admin() {
-  const { user, isAuthenticated } = useAuth();
+  const user = useAppSelector((state) => state.auth.user);
+  const { data: elections } = useGetElectionsQuery(undefined, {
+    skip: !user,
+  });
+  const activeElection = useMemo(() => (
+    elections?.find((election) => election.is_active) || elections?.[0]
+  ), [elections]);
+  const electionId = activeElection?.id;
+  const { data: resultsData, isLoading: resultsLoading } = useGetResultsQuery(electionId ?? 0, {
+    skip: !electionId || !user,
+  });
 
-  if (!isAuthenticated || !user) {
+  const colorPalette = ['hsl(215, 70%, 45%)', 'hsl(145, 60%, 40%)', 'hsl(45, 90%, 50%)', 'hsl(0, 70%, 55%)'];
+
+  const voteResults = useMemo(() => (
+    resultsData?.results?.map((result, index) => ({
+      name: result.name,
+      party: result.party,
+      votes: Number(result.vote_count) || 0,
+      color: colorPalette[index % colorPalette.length],
+    })) || []
+  ), [resultsData]);
+
+  const totalVotes = voteResults.reduce((sum, result) => sum + result.votes, 0);
+  const leadingCandidate = voteResults[0];
+
+  const stats = [
+    {
+      title: 'Active Election',
+      value: activeElection?.name || activeElection?.title || 'TBD',
+      icon: Users,
+      change: activeElection?.is_active ? 'Running' : 'Draft',
+      color: 'text-primary',
+      bgColor: 'bg-primary/10',
+    },
+    {
+      title: 'Total Votes Cast',
+      value: totalVotes.toLocaleString(),
+      icon: Vote,
+      change: resultsLoading ? 'Loading...' : 'Live count',
+      color: 'text-accent',
+      bgColor: 'bg-accent/10',
+    },
+    {
+      title: 'Candidates',
+      value: voteResults.length.toString(),
+      icon: TrendingUp,
+      change: 'Qualified',
+      color: 'text-gold',
+      bgColor: 'bg-gold/10',
+    },
+    {
+      title: 'Leader',
+      value: leadingCandidate ? leadingCandidate.name.split(' ')[0] : 'TBD',
+      icon: BarChart3,
+      change: leadingCandidate ? `${((leadingCandidate.votes / Math.max(totalVotes, 1)) * 100).toFixed(1)}%` : '0%',
+      color: 'text-primary',
+      bgColor: 'bg-primary/10',
+    },
+  ];
+
+  const hourlyVotes = [
+    { hour: '6AM', votes: Math.round(totalVotes * 0.1) },
+    { hour: '10AM', votes: Math.round(totalVotes * 0.25) },
+    { hour: '2PM', votes: Math.round(totalVotes * 0.4) },
+    { hour: '6PM', votes: totalVotes },
+  ];
+
+  if (!user) {
     return <Navigate to="/login" replace />;
   }
 
-  if (!user.isAdmin) {
+  if (user.role !== 'admin') {
     return <Navigate to="/dashboard" replace />;
   }
-
-  const totalVotes = voteResults.reduce((sum, r) => sum + r.votes, 0);
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
@@ -161,8 +175,11 @@ export default function Admin() {
                     <Bar 
                       dataKey="votes" 
                       radius={[0, 4, 4, 0]}
-                      fill="hsl(var(--primary))"
-                    />
+                    >
+                      {voteResults.map((entry, index) => (
+                        <Cell key={`bar-cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -278,7 +295,7 @@ export default function Admin() {
                         </td>
                         <td className="py-3 px-4 text-right">
                           <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary">
-                            {((result.votes / totalVotes) * 100).toFixed(1)}%
+                            {totalVotes ? ((result.votes / totalVotes) * 100).toFixed(1) : '0.0'}%
                           </span>
                         </td>
                       </tr>

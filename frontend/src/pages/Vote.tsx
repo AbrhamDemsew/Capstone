@@ -1,9 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { User, CheckCircle2, AlertTriangle, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Header } from '@/components/Header';
 import { Footer } from '@/components/Footer';
-import { useAuth } from '@/contexts/AuthContext';
 import { useNavigate, Navigate } from 'react-router-dom';
 import {
   Dialog,
@@ -13,47 +12,51 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-
-const candidates = [
-  {
-    id: '1',
-    name: 'Dr. Almaz Tesfaye',
-    party: 'Unity Progress Party',
-    description: 'Former Minister of Education with 15 years of public service experience.',
-    color: 'bg-primary',
-  },
-  {
-    id: '2',
-    name: 'Ato Bekele Girma',
-    party: 'Ethiopian Democratic Alliance',
-    description: 'Economist and advocate for sustainable development initiatives.',
-    color: 'bg-accent',
-  },
-  {
-    id: '3',
-    name: 'W/ro Hiwot Mengistu',
-    party: "People's Reform Coalition",
-    description: 'Human rights lawyer focused on constitutional reform.',
-    color: 'bg-gold',
-  },
-  {
-    id: '4',
-    name: 'Ato Dawit Hailu',
-    party: 'National Development Front',
-    description: 'Agricultural specialist promoting rural development programs.',
-    color: 'bg-destructive',
-  },
-];
+import {
+  useGetElectionCandidatesQuery,
+  useGetElectionsQuery,
+  useGetVoterStatusQuery,
+  useCastVoteMutation,
+} from '@/services/api';
+import { useAppDispatch, useAppSelector } from '@/hooks/redux';
+import { updateActiveElection, updateHasVoted } from '@/store/slices/authSlice';
 
 export default function Vote() {
-  const [selectedCandidate, setSelectedCandidate] = useState<string | null>(null);
+  const [selectedCandidate, setSelectedCandidate] = useState<number | null>(null);
   const [showConfirmation, setShowConfirmation] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  
-  const { user, isAuthenticated, setHasVoted } = useAuth();
+  const [serverError, setServerError] = useState('');
+  const [castVote, { isLoading: isSubmitting }] = useCastVoteMutation();
+  const dispatch = useAppDispatch();
+  const user = useAppSelector((state) => state.auth.user);
   const navigate = useNavigate();
 
-  if (!isAuthenticated || !user) {
+  const { data: elections } = useGetElectionsQuery(undefined, {
+    skip: !user,
+  });
+  const activeElection = useMemo(() => (
+    elections?.find((election) => election.is_active) || elections?.[0]
+  ), [elections]);
+  const electionId = activeElection?.id;
+  const { data: statusData } = useGetVoterStatusQuery(electionId ?? 0, {
+    skip: !electionId || !user || user.role !== 'voter',
+  });
+  const { data: candidatesData, isLoading: candidatesLoading } = useGetElectionCandidatesQuery(electionId ?? 0, {
+    skip: !electionId || !user,
+  });
+
+  useEffect(() => {
+    if (statusData) {
+      dispatch(updateHasVoted(statusData.hasVoted));
+    }
+  }, [dispatch, statusData]);
+
+  useEffect(() => {
+    if (electionId !== undefined) {
+      dispatch(updateActiveElection(electionId));
+    }
+  }, [dispatch, electionId]);
+
+  if (!user) {
     return <Navigate to="/login" replace />;
   }
 
@@ -62,14 +65,19 @@ export default function Vote() {
   }
 
   const handleSubmitVote = async () => {
-    setIsSubmitting(true);
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    setHasVoted();
-    navigate('/confirmation');
+    if (!electionId || !selectedCandidate) return;
+    setServerError('');
+    try {
+      const response = await castVote({ election_id: electionId, candidate_id: selectedCandidate }).unwrap();
+      dispatch(updateHasVoted(true));
+      navigate('/confirmation', { state: { candidate: response.candidate, election: activeElection } });
+    } catch (error) {
+      const message = (error as { data?: { message?: string } })?.data?.message || 'Unable to submit your vote. Please try again.';
+      setServerError(message);
+    }
   };
 
-  const selectedCandidateInfo = candidates.find(c => c.id === selectedCandidate);
+  const selectedCandidateInfo = candidatesData?.candidates.find((c) => c.id === selectedCandidate);
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
@@ -83,7 +91,7 @@ export default function Vote() {
               Cast Your Vote
             </h1>
             <p className="text-muted-foreground">
-              Select one candidate from the list below
+              {activeElection ? 'Select one candidate from the ballot below.' : 'No active election is available yet.'}
             </p>
           </div>
 
@@ -97,7 +105,10 @@ export default function Vote() {
 
           {/* Candidates */}
           <div className="space-y-4 mb-8">
-            {candidates.map((candidate, index) => (
+            {candidatesLoading && (
+              <div className="text-sm text-muted-foreground">Loading candidates...</div>
+            )}
+            {!candidatesLoading && candidatesData?.candidates.map((candidate, index) => (
               <button
                 key={candidate.id}
                 onClick={() => setSelectedCandidate(candidate.id)}
@@ -110,14 +121,14 @@ export default function Vote() {
               >
                 <div className="flex items-start gap-4">
                   {/* Avatar */}
-                  <div className={`p-3 rounded-full ${candidate.color}/10`}>
-                    <User className={`h-6 w-6 ${candidate.color.replace('bg-', 'text-')}`} />
+                  <div className="p-3 rounded-full bg-primary/10">
+                    <User className="h-6 w-6 text-primary" />
                   </div>
 
                   {/* Info */}
                   <div className="flex-1">
                     <h3 className="font-display font-semibold text-lg text-foreground">
-                      {candidate.party}
+                      {candidate.party || 'Independent'}
                     </h3>
                     <p className="text-sm font-medium text-primary mb-1">
                       Representative: {candidate.name}
@@ -147,7 +158,7 @@ export default function Vote() {
             variant="accent"
             size="xl"
             className="w-full"
-            disabled={!selectedCandidate}
+            disabled={!selectedCandidate || !activeElection || candidatesLoading}
             onClick={() => setShowConfirmation(true)}
           >
             <CheckCircle2 className="h-5 w-5" />
@@ -160,6 +171,10 @@ export default function Vote() {
               ← Back to Dashboard
             </Button>
           </div>
+
+          {serverError && (
+            <p className="text-sm text-destructive text-center mt-4">{serverError}</p>
+          )}
         </div>
       </main>
 
@@ -191,11 +206,7 @@ export default function Vote() {
             >
               Cancel
             </Button>
-            <Button
-              variant="accent"
-              onClick={handleSubmitVote}
-              disabled={isSubmitting}
-            >
+            <Button variant="accent" onClick={handleSubmitVote} disabled={isSubmitting}>
               {isSubmitting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />

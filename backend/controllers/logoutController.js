@@ -1,37 +1,20 @@
-const connectDB = require('../config/dbConn');
-const pool = connectDB();
+const { pool } = require('../config/dbConn');
+const { getRefreshCookieOptions } = require('../utils/cookieOptions');
 
 const handleLogout = async (req, res) => {
-    // On Client, also delete the accessToken
-
-    const cookies = req.cookies
-    if (!cookies?.jwt) return res.sendStatus(204);
-
-    const refreshToken = cookies.jwt;
-
-    const foundUser = await pool.query('SELECT * FROM users WHERE refresh_token = $1', [refreshToken]);
-    if (!foundUser.rows.length) {
-        res.clearCookie('jwt', {
-            httpOnly: true,
-            maxAge: 24 * 60 * 60 * 1000
-        });
-        return res.status(204);
+    const refreshToken = req.cookies?.jwt;
+    if (!refreshToken) {
+        return res.sendStatus(204);
     }
 
-    // delete refreshToken in db
-    foundUser.refreshToken = '';
-    const result = await pool.query(
-        'UPDATE users SET refresh_token = $1 WHERE username = $2',
-        ['', foundUser.rows[0].username]
-    );
-    console.log(result);
+    try {
+        await pool.query('DELETE FROM refresh_tokens WHERE token = $1', [refreshToken]);
+        const cookieOptions = getRefreshCookieOptions();
+        res.clearCookie('jwt', { ...cookieOptions, maxAge: 0 });
+        return res.sendStatus(204);
+    } catch (error) {
+        return res.status(500).json({ success: false, error: error.message });
+    }
+};
 
-    res.clearCookie('jwt', {
-        httpOnly: true,
-        maxAge: 24 * 60 * 60 * 1000
-    });
-    res.status(204).json({ "message": "you successfully logged out" });
-
-}
-
-module.exports = { handleLogout }
+module.exports = { handleLogout };
