@@ -1,3 +1,4 @@
+const axios = require('axios');
 const jwt = require('jsonwebtoken');
 const { pool } = require('../config/dbConn');
 const { getRefreshCookieOptions } = require('../utils/cookieOptions');
@@ -41,7 +42,71 @@ exports.refreshToken = async (req, res) => {
 
         res.cookie('jwt', newRefreshToken, getRefreshCookieOptions());
 
-        return res.json({ success: true, accessToken: newAccessToken });
+        let userPayload = { id: ownerId, role: decoded.role };
+
+        if (decoded.role === 'admin') {
+            const adminResult = await pool.query('SELECT id, name, email FROM admins WHERE id = $1', [ownerId]);
+
+            if (!adminResult.rows.length) {
+                return res.status(403).json({ success: false, message: 'Admin session no longer valid' });
+            }
+
+            const admin = adminResult.rows[0];
+            userPayload = {
+                id: admin.id,
+                role: 'admin',
+                name: admin.name,
+                email: admin.email
+            };
+        } else {
+            const voterResult = await pool.query('SELECT id, fin_number FROM users WHERE id = $1', [ownerId]);
+
+            if (!voterResult.rows.length) {
+                return res.status(403).json({ success: false, message: 'Voter session no longer valid' });
+            }
+
+            const voter = voterResult.rows[0];
+
+            let voterName = null;
+            try {
+                const faydaResponse = await axios.get('http://localhost:4000/citizens', {
+                    params: { FIN_number: voter.fin_number }
+                });
+
+                if (Array.isArray(faydaResponse.data) && faydaResponse.data.length) {
+                    voterName = faydaResponse.data[0].name;
+                }
+            } catch (error) {
+                voterName = null;
+            }
+
+            const activeElectionResult = await pool.query(
+                'SELECT id FROM elections WHERE is_active = TRUE ORDER BY id ASC LIMIT 1'
+            );
+
+            let hasVoted = false;
+            let activeElectionId = null;
+
+            if (activeElectionResult.rows.length) {
+                activeElectionId = activeElectionResult.rows[0].id;
+                const voteCheck = await pool.query(
+                    'SELECT 1 FROM votes WHERE voter_id = $1 AND election_id = $2 LIMIT 1',
+                    [ownerId, activeElectionId]
+                );
+                hasVoted = voteCheck.rows.length > 0;
+            }
+
+            userPayload = {
+                id: ownerId,
+                role: 'voter',
+                name: voterName || 'Registered Voter',
+                FIN_number: voter.fin_number,
+                hasVoted,
+                activeElectionId
+            };
+        }
+
+        return res.json({ success: true, accessToken: newAccessToken, user: userPayload });
     } catch (err) {
         return res.status(500).json({ success: false, error: err.message });
     }

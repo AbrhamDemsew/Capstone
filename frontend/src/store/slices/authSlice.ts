@@ -12,7 +12,7 @@ export interface AuthUser {
   activeElectionId?: number | null;
 }
 
-interface AuthState {
+export interface AuthState {
   user: AuthUser | null;
   accessToken: string | null;
 }

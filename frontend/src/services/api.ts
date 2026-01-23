@@ -1,6 +1,7 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import type { RootState } from '@/store';
 import { clearAuth, setCredentials } from '@/store/slices/authSlice';
+import type { AuthUser } from '@/store/slices/authSlice';
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:5000/api';
 
@@ -17,6 +18,12 @@ const rawBaseQuery = fetchBaseQuery({
   },
 });
 
+type RefreshResponse = {
+  success?: boolean;
+  accessToken?: string;
+  user?: AuthUser;
+};
+
 const baseQueryWithReauth: typeof rawBaseQuery = async (args, api, extraOptions) => {
   let result = await rawBaseQuery(args, api, extraOptions);
 
@@ -28,10 +35,12 @@ const baseQueryWithReauth: typeof rawBaseQuery = async (args, api, extraOptions)
     );
 
     if (refreshResult.data && typeof refreshResult.data === 'object') {
-      const accessToken = (refreshResult.data as { accessToken: string }).accessToken;
-      if (accessToken) {
-        api.dispatch(setCredentials({ accessToken }));
+      const data = refreshResult.data as RefreshResponse;
+      if (data.accessToken) {
+        api.dispatch(setCredentials({ accessToken: data.accessToken, user: data.user }));
         result = await rawBaseQuery(args, api, extraOptions);
+      } else {
+        api.dispatch(clearAuth());
       }
     } else {
       api.dispatch(clearAuth());
@@ -93,6 +102,12 @@ export const api = createApi({
         body,
       }),
     }),
+    refreshSession: builder.mutation<{ success: boolean; accessToken: string; user?: AuthUser }, void>({
+      query: () => ({
+        url: '/auth/refresh',
+        method: 'POST',
+      }),
+    }),
     getElections: builder.query<Election[], void>({
       query: () => ({ url: '/elections' }),
       providesTags: ['Elections'],
@@ -136,6 +151,7 @@ export const {
   useVerifyFaydaMutation,
   useVerifyOtpMutation,
   useAdminLoginMutation,
+  useRefreshSessionMutation,
   useGetElectionsQuery,
   useGetElectionCandidatesQuery,
   useGetVoterStatusQuery,
